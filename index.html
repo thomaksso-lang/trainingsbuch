@@ -419,18 +419,22 @@ function importXlsx(file){
       {hi=i;break}}
     if(hi<0)throw 0;
     const hdr=rows[hi].map(c=>String(c).toLowerCase().trim());
-    const find=arr=>hdr.findIndex(h=>arr.some(a=>h.includes(a)));
+    const wdcol=hdr.findIndex(h=>h.includes('wochentag')||h.includes('weekday'));
+    const find=arr=>hdr.findIndex((h,i)=>i!==wdcol&&arr.some(a=>h.includes(a)));
     const ci={tag:find(['tag','day']),name:find(['bung','exercise']),type:find(['typ','art','type']),sets:find(['satz','sätze','saetze','set']),rmin:find(['von','min']),rmax:find(['bis','max']),rir:find(['rir']),start:find(['start','gewicht']),inc:find(['inkrement','increment','steiger','inc'])};
     if(ci.tag<0||ci.name<0)throw 0;
     const num=(v,d)=>{const n=parseFloat(String(v).replace(',','.'));return isFinite(n)?n:d};
+    const WDM={montag:0,dienstag:1,mittwoch:2,donnerstag:3,freitag:4,samstag:5,sonnabend:5,sonntag:6,mon:0,die:1,mit:2,don:3,fre:4,sam:5,son:6,mo:0,di:1,mi:2,do:3,fr:4,sa:5,so:6};
+    const parseWd=v=>{const o=[];String(v||'').toLowerCase().split(/[\s,;\/]+/).forEach(t=>{t=t.replace(/\./g,'');if(t&&WDM[t]!==undefined)o.push(WDM[t])});return o};
     const map=new Map();
     for(let i=hi+1;i<rows.length;i++){const row=rows[i];const tag=String(row[ci.tag]||'').trim();const name=String(row[ci.name]||'').trim();if(!tag||!name)continue;
       const tv=String(ci.type>=0?row[ci.type]||'':'').toLowerCase();const type=tv.startsWith('h')||tv.startsWith('m')?'main':'acc';
       let rmin=ci.rmin>=0?num(row[ci.rmin],8):8,rmax=ci.rmax>=0?num(row[ci.rmax],rmin):rmin;if(rmax<rmin){const t=rmin;rmin=rmax;rmax=t}
       const ex={id:uid(),name,type,sets:Math.max(1,Math.round(ci.sets>=0?num(row[ci.sets],3):3)),rmin:Math.round(rmin),rmax:Math.round(rmax),rir:ci.rir>=0?num(row[ci.rir],type==='main'?2:1):(type==='main'?2:1),inc:ci.inc>=0?num(row[ci.inc],2.5):2.5,start:ci.start>=0?num(row[ci.start],20):20};
-      if(!map.has(tag))map.set(tag,[]);map.get(tag).push(ex)}
+      if(!map.has(tag))map.set(tag,{ex:[],wd:new Set()});const g=map.get(tag);g.ex.push(ex);
+      parseWd(wdcol>=0?row[wdcol]:tag).forEach(x=>g.wd.add(x))}
     if(!map.size)throw 0;
-    const days=[...map.entries()].map(([name,ex])=>({id:uid(),name,ex}));
+    const days=[...map.entries()].map(([name,g])=>({id:uid(),name,ex:g.ex,wdays:[...g.wd].sort((a,b)=>a-b)}));
     const total=days.reduce((a,d)=>a+d.ex.length,0);
     if(!confirm('Gefunden '+days.length+' Trainingstage mit '+total+' Übungen. Das ersetzt deinen aktuellen Plan. Deine erfassten Einheiten bleiben erhalten. Fortfahren?'))return;
     S.plan={days};save();render();renderPlan();buildDaySelect();renderExForm();$('impMsg').textContent='Plan importiert, '+days.length+' Tage, '+total+' Übungen.';
