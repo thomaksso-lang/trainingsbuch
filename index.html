@@ -266,7 +266,7 @@ function energy(){
   if(!kg)return{ok:false,msg:'Trag dein K\u00f6rpergewicht ein, dann berechne ich dein Kalorienziel.'};
   const bmr=10*kg+6.25*(st.height||174)-5*(st.age||28)+(st.sex==='f'?-161:5);
   const base=bmr*1.2;const stepsK=kg*0.0005*(st.steps||0);const kpm=m=>m*3.5*kg/200;
-  const weeklyEx=(st.wStrength||0)*kpm(5)*60+kpm(6)*(st.wCardio||0);const dayEx=weeklyEx/7;
+  const weeklyEx=(plannedSessions()||st.wStrength||0)*kpm(5)*60+kpm(6)*(st.wCardio||0);const dayEx=weeklyEx/7;
   const maint=base+stepsK+dayEx;
   const weeks=Math.max(1,(pd(st.date)-new Date())/864e5/7);const lossWk=Math.max(0,(kg-st.bw)/weeks);
   const deficit=lossWk*1100;let final=maint-deficit;const floor=bmr*1.1;let note='';
@@ -286,6 +286,7 @@ function renderEnergy(){
 const WD=['Montag','Dienstag','Mittwoch','Donnerstag','Freitag','Samstag','Sonntag'];
 const wdi=d=>(d.getDay()+6)%7;
 const anyScheduled=()=>S.plan.days.some(d=>Array.isArray(d.wdays)&&d.wdays.length);
+function plannedSessions(){if(!S.plan.days.length)return 0;if(anyScheduled())return S.plan.days.reduce((a,d)=>a+((d.wdays&&d.wdays.length)||0),0);return S.plan.days.length}
 function heutePlan(){
   if(!S.plan.days.length)return{mode:'empty'};
   if(!anyScheduled())return{mode:'rotation',day:nextDay()};
@@ -304,7 +305,7 @@ function renderHeute(){
     h='<div class="mute">'+label+(doneToday?' \u00b7 erledigt':'')+'</div><h2 style="margin:2px 0 12px">'+esc(d.name)+'</h2>'+exList(d)+'<button class="pri" id="goTrain" style="width:100%;margin-top:14px">'+(doneToday?'Noch eine Einheit eintragen':'Einheit eintragen')+'</button>';}
   $('todayCard').innerHTML=h;
   const wk=ds(mon(new Date()));
-  const sess=new Set(S.logs.filter(l=>weekKey(l.date)===wk).map(l=>l.date)).size,sT=S.settings.wStrength||3;
+  const sess=new Set(S.logs.filter(l=>weekKey(l.date)===wk).map(l=>l.date)).size,sT=plannedSessions()||(S.settings.wStrength||3);
   const car=S.cardio.filter(e=>weekKey(e.date)===wk).reduce((a,e)=>a+(+e.min||0),0),cT=S.settings.wCardio||120;
   let out='<h3 style="margin-bottom:14px">Diese Woche</h3>';
   out+=bar('Kraft','var(--red)',sess,sT,'Einheiten',sess>=sT?'Ziel erreicht':Math.max(0,sT-sess)+' Einheiten ausstehend');
