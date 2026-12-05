@@ -565,7 +565,7 @@ $('anaEx').addEventListener('change',renderAna);
 $('expXlsx').addEventListener('click',exportXlsx);
 $('aiBtn').addEventListener('click',async()=>{const p=aiPrompt(),ta=$('aiTxt');ta.value=p;try{await navigator.clipboard.writeText(p);$('ai').textContent='Kopiert. Öffne Claude, füge den Text ein und schicke ihn ab.';ta.hidden=true}catch(e){ta.hidden=false;ta.focus();ta.select();$('ai').textContent='Kopieren wurde blockiert. Markiere den Text unten und kopiere ihn von Hand.'}});
 
-function init(){load();$('tDate').value=today();buildDaySelect();renderExForm();render();sync('Auf diesem Gerät gespeichert');if(navigator.storage&&navigator.storage.persist)navigator.storage.persist().catch(()=>{});if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{})}
+function init(){load();$('tDate').value=today();buildDaySelect();renderExForm();render();sync('Auf diesem Gerät gespeichert');if(navigator.storage&&navigator.storage.persist)navigator.storage.persist().catch(()=>{});if('serviceWorker' in navigator){const had=!!navigator.serviceWorker.controller;let refr=false;navigator.serviceWorker.addEventListener('controllerchange',()=>{if(had&&!refr){refr=true;location.reload()}});navigator.serviceWorker.register('sw.js').then(reg=>{try{reg.update()}catch(e){}}).catch(()=>{})}}
 init();
 }
 </script>
