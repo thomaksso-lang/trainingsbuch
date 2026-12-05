@@ -164,12 +164,19 @@ section[hidden]{display:none}
 #vol em{display:block;height:14px;background:var(--blue);border-radius:4px}
 #vol b{text-align:right;font-weight:500;white-space:nowrap}
 #ai{white-space:pre-wrap;font-size:14px;margin-top:10px}
+.scroll{overflow-x:auto}
+#setsWrap table{width:100%;border-collapse:collapse;font-size:14px}
+#setsWrap th,#setsWrap td{padding:7px 10px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}
+#setsWrap th:first-child,#setsWrap td:first-child{text-align:left;color:var(--mute)}
+#setsWrap th{font-weight:600;color:var(--mute);font-size:13px}
+#setsWrap tr:last-child td{border-bottom:0}
 .exsel{margin-bottom:10px}
 </style>
 <section id="v-ana" hidden>
   <div class="card"><h2>Kraftverlauf</h2><div class="exsel"><label for="anaEx">Übung</label><select id="anaEx"></select></div><div class="mute">Geschätztes Maximum aus deinen Sätzen nach Epley</div><div class="fig" style="min-height:240px"><svg id="chLift"></svg></div><div class="mute" id="liftTxt" style="margin-top:8px"></div></div>
   <div class="card"><h2>Körpergewicht</h2><div class="mute" id="bwTxt"></div><div class="fig" style="min-height:240px"><svg id="chBw"></svg></div></div>
   <div class="card"><h2>Wochenvolumen</h2><div class="mute" style="margin-bottom:10px">Bewegte Last pro Woche in Tonnen, alle Übungen</div><div id="vol"></div></div>
+  <div class="card"><h2>Sätze pro Hauptübung</h2><div class="mute" style="margin-bottom:10px">Arbeitssätze je Woche, nur Hauptübungen</div><div class="scroll" id="setsWrap"></div></div>
   <div class="card"><h2>Ausdauer Leistung</h2><div class="mute">Watt im Schnitt je Ausdauereinheit</div><div class="fig" style="min-height:240px"><svg id="chWatt"></svg></div><div class="mute" id="wattTxt" style="margin-top:8px"></div></div>
   <div class="card"><h2>Watt und Herzfrequenz</h2><div class="mute">Jeder Punkt eine Einheit, waagerecht die Herzfrequenz, senkrecht die Watt. Mehr Watt bei niedrigerer Herzfrequenz ist besser, also oben links.</div><div class="fig" style="min-height:240px"><svg id="chWhr"></svg></div><div class="mute" id="whrTxt" style="margin-top:8px"></div></div>
   <div class="card"><h2>Claude fragen</h2><div class="mute">Kopiert eine Zusammenfassung deiner Daten samt Auftrag. In der Claude App einfügen und abschicken.</div><div class="row" style="margin-top:10px"><button class="pri" id="aiBtn">Für Claude kopieren</button><a href="https://claude.ai/new" target="_blank" rel="noopener" style="display:flex;align-items:center;justify-content:center;min-height:44px;border:1px solid var(--line);border-radius:10px;font-weight:600;color:inherit;text-decoration:none;flex:1 1 120px">Claude öffnen</a></div><div id="ai" class="mute" aria-live="polite"></div><textarea id="aiTxt" readonly hidden style="width:100%;min-height:140px;margin-top:10px;font:13px/1.4 ui-monospace,monospace;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:inherit;padding:8px"></textarea></div>
@@ -490,6 +497,14 @@ function renderAna(){
   const whr=S.cardio.filter(e=>e.watt&&e.hr).map(e=>({x:e.hr,y:e.watt}));
   scatterChart($('chWhr'),whr,'Herzfrequenz bpm','Watt');
   $('whrTxt').textContent=whr.length?(whr.length+' Einheiten mit HF und Watt'):'Trage HF und Watt bei Ausdauer ein, dann erscheint der Zusammenhang.';
+  const mains=new Map();S.plan.days.forEach(d=>d.ex.forEach(e=>{if(e.type==='main')mains.set(e.id,e.name)}));S.logs.forEach(l=>{if(l.type==='main'&&!mains.has(l.exId))mains.set(l.exId,l.exName)});
+  const mids=[...mains.keys()];
+  if(!mids.length)$('setsWrap').innerHTML='<div class="mute">Noch keine Hauptübungen.</div>';
+  else{const m2=mon(new Date());const wks=[];for(let i=7;i>=0;i--){const dd=new Date(m2);dd.setDate(m2.getDate()-7*i);wks.push(ds(dd))}
+    const cnt={};S.logs.forEach(l=>{if(l.type!=='main'||!mains.has(l.exId))return;const wk=weekKey(l.date);(cnt[wk]||(cnt[wk]={}))[l.exId]=(cnt[wk][l.exId]||0)+l.sets.length});
+    let h='<table><thead><tr><th>Woche</th>'+mids.map(id=>'<th>'+esc(mains.get(id))+'</th>').join('')+'</tr></thead><tbody>';
+    wks.forEach(wk=>{h+='<tr><td>'+esc(pd(wk).toLocaleDateString('de-DE',{day:'numeric',month:'short'}))+'</td>'+mids.map(id=>{const v=cnt[wk]&&cnt[wk][id];return '<td>'+(v?v:'\u00b7')+'</td>'}).join('')+'</tr>'});
+    h+='</tbody></table>';$('setsWrap').innerHTML=h;}
 }
 function exportXlsx(){
   try{
